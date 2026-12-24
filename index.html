@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>مصروفاتي</title>
+<meta name="theme-color" content="#ff4a1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مصروفاتي">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+/* VOICE: a pocket ledger that works anywhere, even with no signal.
+   IDEA: the month's report cover: one giant total, where the money went as one solid bar.
+   PICTURE: the total huge on vermilion, a full-bleed stacked bar under it.
+   COLOUR and TYPE: white, black, vermilion #ff4a1c; system Arabic fonts so it works offline.
+   LAYOUT: header (month, total, change), bar, input card, categories, day-by-day list. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#141414,#f3eeea);--mute:light-dark(#5f5f5f,#b2a9a3);--line:light-dark(#e7e4e1,#2e2724);--card:light-dark(#faf9f8,#1b1512);--red:#ff4a1c;--bad:light-dark(#b3261e,#ff8a7e)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,"SF Arabic","Segoe UI","Noto Sans Arabic",Tahoma,sans-serif;overflow-x:clip}
+.band{padding:22px max(5vw,16px)}
+.wrap{max-width:1000px;margin:0 auto}
+.top{background:var(--red);color:#141414;padding-top:max(22px,env(safe-area-inset-top))}
+.mrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:20px;font-weight:800;margin:0;margin-inline-end:auto}
+.off{font-size:12px;font-weight:700;border:1.5px solid #141414;border-radius:99px;padding:0 8px}
+.mnav{display:flex;align-items:center;gap:4px}
+.mnav button{width:44px;height:44px;border-radius:50%;border:2px solid #141414;background:transparent;color:#141414;font-size:20px;font-weight:800;padding:0}
+.mnav button:disabled{opacity:.35}
+.mnav b{font-size:17px;min-width:8.5em;text-align:center}
+.total{font-weight:800;font-size:clamp(52px,14vw,112px);line-height:1;margin:20px 0 6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.total small{font-size:.26em;font-weight:600;margin-inline-start:6px}
+.delta{font-weight:600;margin:0}
+.stack{display:flex;height:30px;width:100%;background:var(--line)}
+.stack i{display:block;height:100%}
+h2{font-size:22px;font-weight:800;margin:0 0 10px}
+.hint{color:var(--mute);font-size:14px;margin:0 0 10px}
+.note{background:light-dark(#fff1ec,#2a1712);border:1px solid var(--red);border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:15px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.note span{flex:1 1 220px}
+.inbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+textarea,input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+textarea{min-height:100px;resize:vertical;font-size:17px}
+button{font:inherit;font-size:16px;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.go{background:var(--red);border-color:var(--red);color:#141414;font-weight:800}
+:is(button,input,select,textarea):focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.btns .sp{margin-inline-end:auto}
+.msg{font-size:14px;color:var(--mute);min-height:1.4em;margin:8px 0 0}
+.prev{display:grid;gap:8px;margin-top:12px}
+.pr{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.6fr) minmax(0,1.3fr) 44px;gap:6px;align-items:center;padding-bottom:8px;border-bottom:1px dashed var(--line)}
+.pr button{padding:0;border-color:var(--line)}
+@media(max-width:640px){.pr{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.pr .it{grid-column:1/-1}.pr .dt{grid-column:1/3}.pr .rm{grid-row:3;grid-column:3}}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:clamp(20px,4vw,48px);align-items:start;margin-top:28px}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+.cats{display:grid;gap:2px}
+.cat{display:grid;grid-template-columns:14px minmax(0,1fr) auto auto;gap:4px 10px;align-items:center;padding:10px 8px;border-radius:10px;border:0;background:transparent;text-align:start;font-weight:500}
+.cat[aria-pressed=true]{background:var(--card);outline:2px solid var(--ink)}
+.dot{width:14px;height:14px;border-radius:4px}
+.cat .amt{font-weight:800;font-size:17px;white-space:nowrap}
+.cat .pc{color:var(--mute);font-size:14px;min-width:3.2em;text-align:end}
+.cat .bar{grid-column:2/-1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.cat .bar span{display:block;height:100%}
+.lhead{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.lhead h2{margin:0;margin-inline-end:auto}
+.lhead input{flex:1 1 160px}
+.filt{display:inline-flex;align-items:center;gap:6px;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:2px 4px 2px 12px}
+.filt button{min-height:32px;padding:0 10px;border:0;font-size:14px}
+.day{margin-top:14px}
+.day h3{display:flex;justify-content:space-between;font-size:15px;font-weight:800;margin:0;padding:6px 0;border-bottom:2px solid var(--ink)}
+.ex{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:10px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;width:100%;text-align:start;font-weight:400;min-height:52px}
+.ex .a{font-weight:800;font-size:17px;white-space:nowrap;align-self:center;grid-row:span 2}
+.ex .c{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.ex .c .dot{width:9px;height:9px;border-radius:50%}
+.empty{text-align:center;color:var(--mute);padding:30px 10px}
+.empty b{display:block;font-size:20px;color:var(--ink);margin-bottom:4px}
+.tools{margin-top:34px;border-top:3px solid var(--ink);padding-top:18px}
+.tools .btns{margin-top:0}
+.sheet{position:fixed;inset:auto 0 0 0;background:var(--bg);border-top:3px solid var(--red);box-shadow:0 -10px 40px #0003;padding:18px max(5vw,16px) max(22px,env(safe-area-inset-bottom));z-index:5;display:none}
+.sheet.open{display:block}
+.sheet form{max-width:720px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}
+.sheet label{display:grid;gap:3px;font-size:14px;font-weight:600}
+.sheet .full{grid-column:1/-1}
+.del{color:var(--bad);border-color:currentColor}
+.toast{position:fixed;inset-inline:16px;bottom:max(16px,env(safe-area-inset-bottom));margin:auto;max-width:440px;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between;z-index:6}
+.toast:not(.show){display:none}
+.toast button{min-height:38px;border-color:var(--red);color:var(--red)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="top band"><div class="wrap">
+  <div class="mrow">
+    <h1>مصروفاتي</h1><span class="off" id="net">يشتغل من غير نت</span>
+    <div class="mnav"><button type="button" id="mPrev" aria-label="الشهر اللي قبله">›</button><b id="mName"></b><button type="button" id="mNext" aria-label="الشهر اللي بعده">‹</button></div>
+  </div>
+  <div class="total" id="total">٠<small>جنيه</small></div>
+  <p class="delta" id="delta"></p>
+</div></header>
+<div class="stack" id="stack" aria-hidden="true"></div>
+
+<main class="band"><div class="wrap">
+  <p class="note" id="installNote" hidden><span>عشان يفتح من غير نت: دوس زرار <b>المشاركة</b> تحت في Safari، واختار <b>"إضافة إلى الشاشة الرئيسية"</b>، وافتحه بعد كده من الأيقونة.</span><button type="button" id="installX">تمام</button></p>
+  <p class="note" id="backupNote" hidden><span id="backupTxt"></span><button type="button" class="go" id="backupNow">خد نسخة دلوقتي</button></p>
+
+  <section class="inbox" aria-labelledby="inT">
+    <h2 id="inT">صرفت إيه؟</h2>
+    <p class="hint">اكتب كذا حاجة مرة واحدة، كل حاجة وجنبها المبلغ. ولو عاوز تتكلم، دوس جوه الخانة واستخدم مايك الكيبورد.</p>
+    <textarea id="txt" placeholder="مثلاً: بنزين 200 وعيش 15 وغدا 120، وامبارح فاتورة النت 250"></textarea>
+    <div class="btns"><button type="button" class="go" id="parse">صنّف</button><span class="sp"></span><button type="button" id="manual">إضافة يدوي</button></div>
+    <p class="msg" id="msg" aria-live="polite"></p>
+    <div id="prevBox" hidden>
+      <div class="prev" id="prev"></div>
+      <div class="btns"><button type="button" class="go" id="saveAll">حفظ الكل</button><button type="button" id="cancelPrev">إلغاء</button><span class="sp"></span><b id="prevSum"></b></div>
+    </div>
+  </section>
+
+  <div class="cols">
+    <section aria-labelledby="cT"><h2 id="cT">رايحة فين؟</h2><div class="cats" id="cats"></div></section>
+    <section aria-labelledby="lT">
+      <div class="lhead"><h2 id="lT">المصروفات</h2><input id="q" type="search" placeholder="ابحث…" aria-label="بحث"></div>
+      <div id="filt"></div>
+      <div id="list"></div>
+    </section>
+  </div>
+
+  <section class="tools" aria-labelledby="tT">
+    <h2 id="tT">النسخة الاحتياطية</h2>
+    <p class="hint" id="bInfo">مصروفاتك متخزنة على الموبايل ده بس. خد نسخة كل فترة واحفظها في الملفات أو ابعتها لنفسك.</p>
+    <div class="btns">
+      <button type="button" class="go" id="exp">حفظ نسخة (ملف إكسل)</button>
+      <button type="button" id="imp">استرجاع من نسخة</button>
+      <button type="button" id="copyC">نسخ الشهر لـ Claude</button>
+      <input type="file" id="impFile" accept=".csv,text/csv" hidden>
+    </div>
+  </section>
+</div></main>
+
+<div class="sheet" id="sheet" role="dialog" aria-labelledby="sT"><form id="sf">
+  <h2 class="full" id="sT">مصروف</h2>
+  <label class="full">الحاجة<input id="sItem" required maxlength="120"></label>
+  <label>المبلغ (جنيه)<input id="sAmt" inputmode="decimal" required></label>
+  <label>الفئة<select id="sCat"></select></label>
+  <label>اليوم<input id="sDate" type="date" required></label>
+  <label>ملاحظة<input id="sNote" maxlength="200"></label>
+  <div class="btns full"><button type="submit" class="go">حفظ</button><button type="button" id="sCancel">إلغاء</button><span class="sp"></span><button type="button" class="del" id="sDel">حذف</button></div>
+</form></div>
+<div class="toast" id="toast" role="status"><span id="tMsg"></span><button type="button" id="tUndo">تراجع</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CATS=[['أكل وشرب','#ff4a1c'],['مواصلات وبنزين','#2a6fdb'],['فواتير ونت وموبايل','#f2b134'],['بيت ومستلزمات','#00897b'],['صحة وأدوية','#c2185b'],['ملابس','#5e35b1'],['تعليم ودروس','#43a047'],['خروج وترفيه','#ef6c00'],['أقساط وديون','#6d4c41'],['هدايا ومناسبات','#d81b60'],['شغل','#455a64'],['تانية','#9e9e9e']];
+const CN=CATS.map(c=>c[0]),COL=Object.fromEntries(CATS);
+const KW={'أكل وشرب':'عيش فول طعميه غدا غداء فطار عشا اكل سوبر ماركت خضار خضر فاكهه لحمه فراخ سمك قهوه شاي بيبسي كانز حاجه ساقعه حلويات حلو مطعم كشري بقاله لبن جبنه بيض رز ارز سكر زيت مكرونه ديليفري دليفري بيتزا سندوتش شاورما كبده بطاطس عصير مياه معدنيه بسكوت شيبسي',
+ 'مواصلات وبنزين':'بنزين سولار اوبر كريم ديدي تاكسي ميكروباص مكروباص مترو مواصلات اتوبيس ركنه جراج توكتوك توك قطر غسيل كاوتش ميكانيكي كارته',
+ 'فواتير ونت وموبايل':'كهربا كهرباء غاز نت انترنت شحن رصيد كارت فاتوره باقه تليفون موبايل اشتراك',
+ 'بيت ومستلزمات':'منظفات صابون مسحوق كلور ايجار صيانه سباك كهربائي نقاش اثاث مفروشات ادوات مناديل',
+ 'صحة وأدوية':'دكتور دكتوره دوا دواء ادويه صيدليه تحاليل تحليل اشعه مستشفي كشف علاج اسنان',
+ 'ملابس':'هدوم لبس قميص بنطلون جزمه كوتشي فستان تيشيرت جاكت شنطه بيجامه',
+ 'تعليم ودروس':'مدرسه دروس درس كتب كتاب كورس جامعه مصاريف كشكول',
+ 'خروج وترفيه':'سينما كافيه خروجه نادي فسحه رحله مصيف لعب بلايستيشن',
+ 'أقساط وديون':'قسط اقساط سلف سلفه دين جمعيه',
+ 'هدايا ومناسبات':'هديه هدايا نقطه فرح عيد ميلاد عزا مناسبه عيديه',
+ 'شغل':'شغل مكتب طباعه ورق عميل'};
+const AR='٠١٢٣٤٥٦٧٨٩',FA='۰۱۲۳۴۵۶۷۸۹';
+const digits=s=>String(s??'').replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/[۰-۹]/g,d=>FA.indexOf(d)).replace(/٫/g,'.');
+const norm=s=>digits(s).toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
+const n2=n=>Number(n).toLocaleString('ar-EG',{maximumFractionDigits:2});
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today=()=>ymd(new Date());
+const shift=days=>{const d=new Date();d.setDate(d.getDate()+days);return ymd(d)};
+const okCat=c=>CN.includes(c)?c:'تانية';
+const okDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(String(d))?String(d):today();
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+/* ---------- storage (this phone only) ---------- */
+const K={items:'masrofati.items',learn:'masrofati.learn',bak:'masrofati.lastBackup',inst:'masrofati.installSeen'};
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch{return d}};
+let items=load(K.items,[]).filter(x=>x&&x.id),learn=load(K.learn,{});
+function persist(){try{localStorage.setItem(K.items,JSON.stringify(items));localStorage.setItem(K.learn,JSON.stringify(learn));return true}catch{toast('المساحة مش كفاية للحفظ! خد نسخة احتياطية وامسح شهور قديمة.');return false}}
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch{}
+
+/* ---------- Egyptian number words -> digits ---------- */
+const NW={واحد:1,واحده:1,اتنين:2,اثنين:2,تلاته:3,ثلاثه:3,تلات:3,ثلاث:3,اربعه:4,اربع:4,خمسه:5,خمس:5,سته:6,سبعه:7,سبع:7,تمانيه:8,ثمانيه:8,تسعه:9,تسع:9,عشره:10,
+ حداشر:11,احداشر:11,اتناشر:12,تلتاشر:13,اربعتاشر:14,اربعطاشر:14,خمستاشر:15,خمسطاشر:15,ستاشر:16,سطاشر:16,سبعتاشر:17,سبعطاشر:17,تمنتاشر:18,تمنطاشر:18,تسعتاشر:19,تسعطاشر:19,
+ عشرين:20,تلاتين:30,ثلاثين:30,اربعين:40,خمسين:50,ستين:60,سبعين:70,تمانين:80,ثمانين:80,تسعين:90,
+ ميه:100,مائه:100,مايه:100,ميتين:200,مائتين:200,متين:200,تلتميه:300,ثلاثمائه:300,ربعميه:400,اربعمائه:400,خمسميه:500,خمسمائه:500,ستميه:600,سبعميه:700,تمنميه:800,تسعميه:900,
+ الف:'K',تلاف:'K',الاف:'K',الفين:2000,نص:0.5};
+const AMBIG=new Set(['ميه','مايه','مائه']); // also means "water"
+function wordsToDigits(text){
+  const toks=text.split(/(\s+|[،,؛;\n])/).filter(t=>t!=='');
+  const val=t=>{const n=norm(t);if(n in NW)return NW[n];if(n.length>2&&n[0]==='و'&&(n.slice(1) in NW))return NW[n.slice(1)];return undefined};
+  const isWord=t=>t&&!/^\s+$/.test(t)&&!/^[،,؛;\n]$/.test(t);
+  const out=[];
+  for(let i=0;i<toks.length;){
+    const t=toks[i];
+    if(!isWord(t)){out.push(t);i++;continue}
+    const v0=val(t);
+    if(v0===undefined||v0===0.5){out.push(t);i++;continue}
+    // collect a run of number words (spaces between are allowed)
+    const vals=[],idx=[];let j=i;
+    while(j<toks.length){const x=toks[j];if(/^\s+$/.test(x)){j++;continue}if(!isWord(x))break;const v=val(x);if(v===undefined)break;vals.push(v);idx.push(j);j++}
+    const end=idx[idx.length-1]+1;
+    // lone "ميه" followed by a plain word = water, not 100
+    let k=end;while(k<toks.length&&/^\s+$/.test(toks[k]))k++;
+    const nxt=toks[k]?norm(toks[k]):'';
+    if(vals.length===1&&AMBIG.has(norm(t))&&nxt&&isWord(toks[k])&&!/^\d/.test(nxt)&&nxt[0]!=='و'&&!['جنيه','جنية','ج'].includes(nxt)){out.push(t);i++;continue}
+    let tot=0,cur=0;for(const v of vals){if(v==='K'){tot+=(cur||1)*1000;cur=0}else cur+=v}
+    const pre=norm(t)[0]==='و'&&!(norm(t) in NW)&&out.length&&isWord(out.filter(isWord).at(-1))&&/\d$/.test(out.filter(isWord).at(-1))?' و':'';
+    out.push(pre+String(+(tot+cur).toFixed(2)));i=end;
+  }
+  return out.join('');
+}
+
+/* ---------- local parser + learned categories ---------- */
+const STOP=new Set(['جنيه','جنية','ج','جم','بـ','ب','دفعت','اشتريت','صرفت','جبت','حق','تمن','ثمن','في','علي','من','يوم']);
+const DAYS=[['الاحد','الحد'],['الاتنين','الاثنين'],['التلات','الثلاثاء','التلاتاء'],['الاربع','الاربعاء'],['الخميس'],['الجمعه'],['السبت']];
+const stripW=w=>{let x=norm(w).replace(/[^\p{L}\p{N}]/gu,'');if(x.length>3&&x.startsWith('وال'))x=x.slice(3);else if(x.length>2&&x.startsWith('ال'))x=x.slice(2);else if(x.length>3&&x.startsWith('و'))x=x.slice(1);return x};
+function guessCat(item){
+  const k=norm(item).trim();if(learn['='+k])return learn['='+k];
+  const ws=k.split(/\s+/).map(stripW).filter(Boolean);
+  for(const w of ws)if(learn[w])return learn[w];
+  for(const [c,list] of Object.entries(KW)){const kws=list.split(' ');if(ws.some(w=>kws.some(x=>w===x||(x.length>2&&w.startsWith(x)))))return c}
+  return 'تانية';
+}
+function teach(item,cat){const k=norm(item).trim();if(!k)return;learn['='+k]=cat;const ws=k.split(/\s+/).map(stripW).filter(w=>w.length>2&&!STOP.has(w));if(ws[0])learn[ws[0]]=cat}
+function dayOf(n0,prevN){
+  const n=n0.length>3&&n0[0]==='و'?n0.slice(1):n0;
+  if(n==='امبارح'||n==='امس')return prevN==='اول'?shift(-2):shift(-1);
+  if(n==='النهارده'||n==='انهارده'||n==='النهارد')return today();
+  const w=n.replace(/^و/,'');
+  for(let i=0;i<7;i++)if(DAYS[i].includes(w)){const back=(new Date().getDay()-i+7)%7;return shift(-back)}
+  return null;
+}
+function parse(text){
+  const t=wordsToDigits(digits(text)).replace(/(\d)([^\d\s.,،٬])/g,'$1 $2').replace(/([^\d\s.,،٬])(\d)/g,'$1 $2');
+  const out=[];let date=today(),cur=null,prevN='';
+  const close=()=>{if(cur&&cur.amount!==undefined)out.push(cur);if(cur&&cur.amount!==undefined)cur=null};
+  for(const seg of t.split(/\n|،|,|؛|;/)){
+    for(const raw of seg.split(/\s+/).filter(Boolean)){
+      const n=norm(raw).replace(/[^\p{L}\p{N}.]/gu,'');if(!n)continue;
+      if(/^\d+(\.\d+)?$/.test(n)){
+        if(cur&&cur.amount!==undefined)close();
+        if(!cur)cur={words:[],date};cur.amount=+n;prevN=n;continue}
+      const d=dayOf(n,prevN);
+      if(d){close();date=d;if(cur)cur.date=d;prevN=n;continue}
+      prevN=n;
+      if(n==='اول'||STOP.has(n)||STOP.has(stripW(raw)))continue;
+      close();
+      if(!cur)cur={words:[],date};
+      let w=raw;if(!cur.words.length&&n[0]==='و'&&n.length>=4)w=raw.slice(1);
+      cur.words.push(w);
+    }
+    close();cur=null;
+  }
+  return out.filter(x=>x.amount>0).map(x=>{const item=x.words.join(' ').trim()||'مصروف';const g=guessCat(item);return{item,amount:x.amount,cat:g,guess:g,date:x.date}});
+}
+
+/* ---------- UI ---------- */
+let ym=today().slice(0,7),catF='',editId=null,prev=[],undo=null,tT=0;
+function toast(m,u){$('tMsg').textContent=m;$('tUndo').hidden=!u;$('toast').classList.add('show');clearTimeout(tT);tT=setTimeout(()=>$('toast').classList.remove('show'),u?7000:2600)}
+const monthName=k=>{const [y,m]=k.split('-').map(Number);return new Date(y,m-1,1).toLocaleDateString('ar-EG',{month:'long',year:'numeric'})};
+const addMonth=(k,d)=>{const [y,m]=k.split('-').map(Number);const x=new Date(y,m-1+d,1);return `${x.getFullYear()}-${pad(x.getMonth()+1)}`};
+const sum=a=>a.reduce((s,x)=>s+(Number(x.amount)||0),0);
+
+function render(){
+  $('mName').textContent=monthName(ym);$('mNext').disabled=ym>=today().slice(0,7);
+  const mon=items.filter(x=>x.date.startsWith(ym)),tot=sum(mon),pm=sum(items.filter(x=>x.date.startsWith(addMonth(ym,-1))));
+  $('total').innerHTML=`${esc(n2(tot))}<small>جنيه</small>`;
+  let d=mon.length?`${n2(mon.length)} مصروف`:'لسه مفيش مصروفات الشهر ده';
+  if(pm&&tot){const p=Math.round((tot-pm)/pm*100);d+=` · ${p===0?'زي الشهر اللي فات':p>0?`أكتر من الشهر اللي فات بـ ${n2(p)}٪`:`أقل من الشهر اللي فات بـ ${n2(-p)}٪`}`}
+  if(ym===today().slice(0,7)&&tot)d+=` · متوسط اليوم ${n2(Math.round(tot/new Date().getDate()))} جنيه`;
+  $('delta').textContent=d;
+  const by=CN.map(c=>[c,sum(mon.filter(x=>x.cat===c))]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+  $('stack').innerHTML=by.map(([c,v])=>`<i style="flex:0 0 ${v/tot*100}%;background:${COL[c]}"></i>`).join('');
+  $('cats').innerHTML=by.length?by.map(([c,v])=>`<button type="button" class="cat" data-c="${esc(c)}" aria-pressed="${catF===c}"><span class="dot" style="background:${COL[c]}"></span><span>${esc(c)}</span><span class="pc">${n2(Math.round(v/tot*100))}٪</span><span class="amt">${esc(n2(v))}</span><span class="bar"><span style="width:${v/by[0][1]*100}%;background:${COL[c]}"></span></span></button>`).join(''):'<p class="hint">التقسيم هيظهر هنا أول ما تسجل مصروفات.</p>';
+  $('filt').innerHTML=catF?`<span class="filt">بس: ${esc(catF)}<button type="button" id="clrF" aria-label="شيل الفلتر">✕</button></span>`:'';
+  const toks=norm($('q').value).split(/\s+/).filter(Boolean);
+  const rows=mon.filter(x=>(!catF||x.cat===catF)&&toks.every(t=>norm(x.item+' '+x.cat+' '+(x.note||'')).includes(t))).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt-a.createdAt);
+  const days=new Map();rows.forEach(r=>{if(!days.has(r.date))days.set(r.date,[]);days.get(r.date).push(r)});
+  $('list').innerHTML=rows.length?[...days].map(([dt,rs])=>{const lab=dt===today()?'النهارده':dt===shift(-1)?'امبارح':new Date(dt+'T12:00').toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});
+    return `<div class="day"><h3><span>${esc(lab)}</span><span>${esc(n2(sum(rs)))} جنيه</span></h3>${rs.map(r=>`<button type="button" class="ex" data-id="${esc(r.id)}"><span>${esc(r.item)}</span><span class="a">${esc(n2(r.amount))}</span><span class="c"><span class="dot" style="background:${COL[r.cat]}"></span>${esc(r.cat)}${r.note?' · '+esc(r.note):''}</span></button>`).join('')}</div>`}).join('')
+    :`<div class="empty"><b>${mon.length?'مفيش نتيجة':'الشهر لسه فاضي'}</b>${mon.length?'جرب كلمة تانية أو شيل الفلتر.':'اكتب اللي صرفته فوق ودوس "صنّف".'}</div>`;
+  // backup reminder
+  const last=Number(localStorage.getItem(K.bak))||0,days2=last?Math.floor((Date.now()-last)/864e5):null;
+  $('bInfo').textContent=`مصروفاتك (${n2(items.length)} مصروف) متخزنة على الموبايل ده بس. ${last?`آخر نسخة من ${days2?n2(days2)+' يوم':'النهارده'}.`:'لسه ماخدتش نسخة.'}`;
+  const need=items.length>=5&&(!last||days2>=14);$('backupNote').hidden=!need;
+  if(need)$('backupTxt').textContent=last?`بقالك ${n2(days2)} يوم ماخدتش نسخة احتياطية. لو الموبايل ضاع أو الأبلكيشن اتمسح، المصروفات هتضيع.`:'لسه ماخدتش نسخة احتياطية. لو الموبايل ضاع أو الأبلكيشن اتمسح، المصروفات هتضيع.';
+}
+
+function drawPrev(){
+  $('prevBox').hidden=!prev.length;
+  $('prev').innerHTML=prev.map((p,i)=>`<div class="pr" data-i="${i}"><input class="it" data-f="item" value="${esc(p.item)}" aria-label="الحاجة"><input data-f="amount" inputmode="decimal" value="${esc(p.amount)}" aria-label="المبلغ"><select data-f="cat" aria-label="الفئة">${CN.map(c=>`<option${c===p.cat?' selected':''}>${esc(c)}</option>`).join('')}</select><input class="dt" type="date" data-f="date" value="${esc(p.date)}" aria-label="اليوم"><button type="button" class="rm" data-rm="${i}" aria-label="شيل">✕</button></div>`).join('');
+  $('prevSum').textContent=`الإجمالي ${n2(sum(prev))} جنيه`;
+}
+$('parse').onclick=()=>{
+  const text=$('txt').value.trim();if(!text)return $('txt').focus();
+  prev=parse(text);
+  if(!prev.length){$('msg').textContent='ملقتش مبالغ. اكتب الحاجة وجنبها المبلغ، زي "عيش 15".';drawPrev();return}
+  $('msg').textContent='راجع وصحّح الفئة لو غلط. هفتكر تصحيحك المرة الجاية.';drawPrev();
+};
+$('prev').oninput=$('prev').onchange=e=>{const r=e.target.closest('.pr'),f=e.target.dataset.f;if(!r||!f)return;const p=prev[+r.dataset.i];p[f]=f==='amount'?Number(digits(e.target.value))||0:e.target.value;$('prevSum').textContent=`الإجمالي ${n2(sum(prev))} جنيه`};
+$('prev').onclick=e=>{const b=e.target.closest('[data-rm]');if(b){prev.splice(+b.dataset.rm,1);drawPrev()}};
+$('cancelPrev').onclick=()=>{prev=[];drawPrev();$('msg').textContent=''};
+$('saveAll').onclick=()=>{
+  const ok=prev.filter(p=>p.amount>0);
+  ok.forEach(p=>{if(p.cat!==p.guess)teach(p.item,p.cat);items.push({id:uid(),item:String(p.item).trim()||'مصروف',amount:p.amount,cat:okCat(p.cat),date:okDate(p.date),note:'',createdAt:Date.now()})});
+  if(!persist())return;
+  const lastD=ok.map(p=>p.date).sort().at(-1);if(lastD&&!lastD.startsWith(ym))ym=lastD.slice(0,7);
+  prev=[];drawPrev();$('txt').value='';$('msg').textContent='';toast(`اتسجل ${n2(ok.length)} مصروف`);render();
+};
+
+/* edit sheet */
+$('sCat').innerHTML=CN.map(c=>`<option>${esc(c)}</option>`).join('');
+function openSheet(x){
+  editId=x?x.id:null;$('sT').textContent=x?'تعديل المصروف':'مصروف جديد';$('sDel').hidden=!x;
+  $('sItem').value=x?.item||'';$('sAmt').value=x?String(x.amount):'';$('sCat').value=x?.cat||'أكل وشرب';$('sDate').value=x?.date||today();$('sNote').value=x?.note||'';
+  $('sheet').classList.add('open');setTimeout(()=>$('sItem').focus(),50);
+}
+const closeSheet=()=>{$('sheet').classList.remove('open');editId=null};
+$('manual').onclick=()=>openSheet(null);$('sCancel').onclick=closeSheet;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+$('sItem').onchange=()=>{if(!editId)$('sCat').value=guessCat($('sItem').value)};
+$('sf').onsubmit=e=>{
+  e.preventDefault();
+  const amount=Number(digits($('sAmt').value).replace(/[^\d.]/g,''));if(!(amount>0)){$('sAmt').setCustomValidity('اكتب المبلغ');$('sAmt').reportValidity();return}
+  const body={item:$('sItem').value.trim(),amount,cat:okCat($('sCat').value),date:okDate($('sDate').value),note:$('sNote').value.trim()};
+  if(body.cat!==guessCat(body.item))teach(body.item,body.cat);
+  if(editId){const x=items.find(i=>i.id===editId);Object.assign(x,body)}else items.push({id:uid(),...body,createdAt:Date.now()});
+  if(!persist())return;toast(editId?'اتعدّل':'اتسجل');if(!body.date.startsWith(ym))ym=body.date.slice(0,7);closeSheet();render();
+};
+$('sAmt').oninput=()=>$('sAmt').setCustomValidity('');
+$('sDel').onclick=()=>{const i=items.findIndex(x=>x.id===editId);if(i<0)return;undo=items[i];items.splice(i,1);persist();closeSheet();render();toast(`اتمسح "${undo.item}"`,true)};
+$('tUndo').onclick=()=>{if(!undo)return;items.push(undo);undo=null;persist();render();$('toast').classList.remove('show')};
+
+$('list').onclick=e=>{const b=e.target.closest('.ex');if(b)openSheet(items.find(x=>x.id===b.dataset.id))};
+$('cats').onclick=e=>{const b=e.target.closest('.cat');if(!b)return;catF=catF===b.dataset.c?'':b.dataset.c;render()};
+$('filt').onclick=e=>{if(e.target.id==='clrF'){catF='';render()}};
+$('q').oninput=render;
+$('mPrev').onclick=()=>{ym=addMonth(ym,-1);catF='';render()};
+$('mNext').onclick=()=>{ym=addMonth(ym,1);catF='';render()};
+
+/* backup / restore */
+const csvCell=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+async function exportCSV(){
+  const rows=[['id','التاريخ','الحاجة','الفئة','المبلغ','ملاحظة','createdAt'],...items.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(r=>[r.id,r.date,r.item,r.cat,r.amount,r.note||'',r.createdAt])];
+  const text='\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n');
+  const name=`masrofati-${today()}.csv`;const file=new File([text],name,{type:'text/csv'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'نسخة مصروفاتي'});localStorage.setItem(K.bak,Date.now());render();toast('اتعملت النسخة');return}}catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
+  localStorage.setItem(K.bak,Date.now());render();toast('اتحفظت النسخة');
+}
+$('exp').onclick=exportCSV;$('backupNow').onclick=exportCSV;
+$('imp').onclick=()=>$('impFile').click();
+$('impFile').onchange=async()=>{
+  const f=$('impFile').files[0];if(!f)return;const text=(await f.text()).replace(/^\ufeff/,'');
+  const rows=[];let row=[],cell='',q=false;
+  for(let i=0;i<text.length;i++){const c=text[i];if(q){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++}else q=false}else cell+=c}
+    else if(c==='"')q=true;else if(c===','){row.push(cell);cell=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);rows.push(row);row=[];cell=''}else cell+=c}
+  if(cell||row.length){row.push(cell);rows.push(row)}
+  const have=new Set(items.map(x=>x.id));let n=0;
+  for(const r of rows.slice(1)){if(r.length<5)continue;const amount=Number(r[4]);if(!(amount>0)&&amount>=0)continue;
+    const id=r[0]||uid();if(have.has(id))continue;items.push({id,date:okDate(r[1]),item:r[2]||'مصروف',cat:okCat(r[3]),amount,note:r[5]||'',createdAt:Number(r[6])||Date.now()});have.add(id);n++}
+  $('impFile').value='';if(persist()){render();toast(n?`اترجع ${n2(n)} مصروف`:'كل المصروفات اللي في الملف موجودة أصلاً')}
+};
+$('copyC').onclick=async()=>{
+  const rows=items.filter(x=>x.date.startsWith(ym)).sort((a,b)=>a.date.localeCompare(b.date));
+  if(!rows.length)return toast('مفيش مصروفات الشهر ده');
+  const t=rows.map(r=>`${r.date} ${r.item} ${r.amount}`).join('\n');
+  try{await navigator.clipboard.writeText(t);toast('اتنسخ، الصقه في مصروفاتي على Claude ودوس صنّف')}catch{toast('النسخ مش متاح هنا')}
+};
+
+/* install + offline badge */
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+if(!standalone&&!localStorage.getItem(K.inst)&&/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)){
+  $('installNote').hidden=false;
+  if(/Android/i.test(navigator.userAgent))$('installNote').querySelector('span').innerHTML='عشان يفتح من غير نت: دوس <b>⋮</b> فوق في Chrome، واختار <b>"إضافة إلى الشاشة الرئيسية"</b> أو <b>"تثبيت التطبيق"</b>، وافتحه بعد كده من الأيقونة.';
+}
+$('installX').onclick=()=>{localStorage.setItem(K.inst,'1');$('installNote').hidden=true};
+const netB=()=>{$('net').textContent=navigator.onLine?'يشتغل من غير نت':'مفيش نت · شغال عادي'};
+addEventListener('online',netB);addEventListener('offline',netB);netB();
+addEventListener('storage',e=>{if(e.key===K.items){items=load(K.items,[]);render()}});
+
+render();
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
