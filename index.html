@@ -387,8 +387,16 @@ addEventListener('online',netB);addEventListener('offline',netB);netB();
 addEventListener('storage',e=>{if(e.key===K.items){items=load(K.items,[]);render()}});
 
 render();
-if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
+  const had=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reloaded){reloaded=true;location.reload()}});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
+    const chk=()=>reg.update().catch(()=>{});chk();
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()});
+  }).catch(()=>{});
+}
 }
 </script>
+<p style="text-align:center;font-size:12px;opacity:.55;margin:24px 0 calc(16px + env(safe-area-inset-bottom))">إصدار 2</p>
 </body>
 </html>

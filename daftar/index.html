@@ -640,8 +640,16 @@ const standalone=matchMedia('(display-mode: standalone)').matches||navigator.sta
 if(!standalone&&!localStorage.getItem('daftar.installSeen')&&/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)){$('installNote').hidden=false;
   if(/Android/i.test(navigator.userAgent))$('installNote').querySelector('span').innerHTML='عشان يفتح من غير نت: دوس <b>⋮</b> في Chrome واختار <b>"إضافة إلى الشاشة الرئيسية"</b>، وافتحه بعد كده من الأيقونة.'}
 $('installX').onclick=()=>{localStorage.setItem('daftar.installSeen','1');$('installNote').hidden=true};
-if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
+  const had=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reloaded){reloaded=true;location.reload()}});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
+    const chk=()=>reg.update().catch(()=>{});chk();
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()});
+  }).catch(()=>{});
+}
 }
 </script>
+<p style="text-align:center;font-size:12px;opacity:.55;margin:24px 0 calc(16px + env(safe-area-inset-bottom))">إصدار 4</p>
 </body>
 </html>
