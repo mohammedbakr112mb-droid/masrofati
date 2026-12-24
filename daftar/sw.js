@@ -1,5 +1,5 @@
 // Keeps the app's files on the phone so it opens with no internet.
-const CACHE = 'daftar-v1';
+const CACHE = 'daftar-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './xlsx.full.min.js'];
 
 self.addEventListener('install', e => {
