@@ -300,13 +300,13 @@ function render(){
         return `<article class="card"><h3 class="name">${hl(f.name,toks)}</h3>
         <p class="meta">${g.length>1?`<b>${n2(g.length)} تسعيرات</b> · من ${esc(money(lo))} لـ ${esc(money(hi))} جنيه`:'تسعيرة واحدة'}</p>
         <ol class="offers">${g.map((r,i)=>`<li class="${i===0&&g.length>1?'top1':''}">
-          <div class="who"><b>${r.supplier?hl(r.supplier,toks):'مورد من غير اسم'}</b>${tel(r.phone,toks)}${i===0&&g.length>1?'<span class="tag">الأرخص</span>':''}</div>
+          <div class="who"><b>${r.supplier?hl(r.supplier,toks):'مورد مش متسجل'}</b>${tel(r.phone,toks)}${i===0&&g.length>1?'<span class="tag">الأرخص</span>':''}</div>
           <div class="p">${esc(money(r.price))}<small>جنيه${r.unit?' / '+hl(r.unit,toks):''}</small></div>
           ${r.note?`<p class="note">${hl(r.note,toks)}</p>`:''}<span class="age">${age(r.updatedAt)}</span>${btns(r)}</li>`).join('')}</ol>
         ${readOnly?'':`<button type="button" class="more" data-addto="${esc(f.id)}">+ تسعيرة من مورد تاني</button>`}</article>`;
       }
       const ph=g.find(r=>r.phone)?.phone||'';
-      return `<article class="card"><h3 class="name">${f.supplier?hl(f.supplier,toks):'مورد من غير اسم'}</h3>
+      return `<article class="card"><h3 class="name">${f.supplier?hl(f.supplier,toks):'مورد مش متسجل'}</h3>
         <p class="meta">${tel(ph,toks)} · <b>${n2(g.length)} منتج</b></p>
         <ol class="offers">${g.map(r=>{const others=items.filter(x=>key(x.name)===key(r.name)).filter(x=>x.id!==r.id);const cheaper=others.filter(x=>x.price<r.price).length;
           return `<li><div class="who"><b>${hl(r.name,toks)}</b>${others.length&&!cheaper?'<span class="tag">الأرخص</span>':''}</div>
@@ -598,7 +598,7 @@ async function restore(file){
   if(!d||d.app!=='daftar'||typeof d.contacts!=='object'||typeof d.quotes!=='object'){$('impMsg').textContent='الملف ده مش نسخة من دفتر الموردين.';return}
   const cs={},qs={};let nc=0,nq=0;
   for(const [id,c] of Object.entries(d.contacts))if(c&&typeof c==='object'&&!ov.has(id)){cs[id]=c;nc++}
-  const have=new Set(items.map(x=>x.id));for(const [id,q] of Object.entries(d.quotes))if(q&&typeof q==='object'&&!have.has(id)){qs[id]=q;nq++}
+  const have=new Map(items.map(x=>[x.id,x]));for(const [id,q] of Object.entries(d.quotes)){if(!q||typeof q!=='object')continue;const h=have.get(id);if(!h||((Number(q.updatedAt)||0)>=h.updatedAt&&(q.supplier!==h.supplier||q.note!==h.note||Number(q.price)!==h.price||q.name!==h.name))){qs[id]=q;nq++}}
   try{await ccol._bulk(cs);await col._bulk(qs)}catch{$('impMsg').textContent='المساحة على الموبايل مش كفاية.';return}
   $('impMsg').textContent=`اترجع ${n2(nc)} جهة اتصال و${n2(nq)} تسعيرة.`;toast('اترجعت النسخة');
 }
