@@ -216,7 +216,7 @@ mark{background:var(--hl);color:#151515;border-radius:3px;padding:0 1px}
   </div>
   <div id="dMain">
   <p class="note2" id="installNote" hidden><span>عشان يفتح من غير نت: دوس زرار <b>المشاركة</b> في Safari واختار <b>"إضافة إلى الشاشة الرئيسية"</b>، وافتحه بعد كده من الأيقونة.</span><button type="button" id="installX">تمام</button></p>
-  <p class="note2" id="startNote" hidden><span><b>الدفتر فاضي.</b> استورد شيت الموردين (ملف الإكسل)، أو لو معاك نسخة احتياطية رجّعها.</span><button type="button" class="solid2" id="impX2">استيراد شيت</button><button type="button" id="impB2">استرجاع نسخة</button></p>
+  <form class="note2" id="startNote" hidden><span><b>نزّل بيانات الدفتر.</b> اكتب كلمة السر مرة واحدة، والموردين والتسعيرات هينزلوا على الموبايل ويشتغلوا من غير نت.</span><input id="pw" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="كلمة السر" dir="ltr" style="flex:1 1 160px;font:inherit;padding:10px 12px;border:1.5px solid var(--ink);border-radius:10px;background:var(--bg);color:var(--ink)"><button type="submit" class="solid2" id="pwGo">نزّل البيانات</button><span id="pwMsg" style="flex-basis:100%" aria-live="polite"></span><span style="flex-basis:100%;font-size:.9em">أو: <button type="button" id="impX2">استيراد شيت</button> <button type="button" id="impB2">استرجاع نسخة</button></span></form>
   <p class="banner" id="dBanner" hidden></p>
   <div class="grid" id="dlist"></div>
   <div class="empty" id="dempty" hidden></div>
@@ -226,7 +226,8 @@ mark{background:var(--hl);color:#151515;border-radius:3px;padding:0 1px}
     <h2 id="tT">البيانات والنسخة الاحتياطية</h2>
     <p class="hint" id="bInfo">الموردين والتسعيرات متخزنين على الموبايل ده بس.</p>
     <div class="btns2">
-      <button type="button" class="solid2" id="impX">استيراد شيت موردين (Excel)</button>
+      <button type="button" class="solid2" id="pullB">تحديث البيانات من الموقع</button>
+      <button type="button" id="impX">استيراد شيت موردين (Excel)</button>
       <button type="button" id="expB">حفظ نسخة احتياطية</button>
       <button type="button" id="impB">استرجاع من نسخة</button>
       <input type="file" id="fileX" accept=".xlsx,.xls,.csv" hidden><input type="file" id="fileB" hidden>
@@ -533,7 +534,7 @@ function dataInfo(){
   const live=[...ov.values()].filter(o=>!o.deleted&&o.n).length;
   const last=Number(localStorage.getItem('daftar.lastBackup'))||0,days=last?Math.floor((Date.now()-last)/864e5):null;
   $('bInfo').textContent=`على الموبايل ده: ${n2(live)} جهة اتصال و${n2(items.length)} تسعيرة. ${last?`آخر نسخة احتياطية من ${days?n2(days)+' يوم':'النهارده'}.`:'لسه ماخدتش نسخة احتياطية.'} لو الموبايل ضاع أو الأبلكيشن اتمسح، البيانات هتضيع، فخد نسخة كل فترة.`;
-  $('startNote').hidden=live>0||items.length>0;
+  $('startNote').hidden=(live>0||items.length>0)&&!showPw;
 }
 
 /* ---------- import Excel sheet of suppliers ---------- */
@@ -596,13 +597,40 @@ async function backup(){
 async function restore(file){
   let d;try{d=JSON.parse(await file.text())}catch{$('impMsg').textContent='الملف ده مش نسخة احتياطية سليمة.';return}
   if(!d||d.app!=='daftar'||typeof d.contacts!=='object'||typeof d.quotes!=='object'){$('impMsg').textContent='الملف ده مش نسخة من دفتر الموردين.';return}
+  const r=await applyData(d);if(!r){$('impMsg').textContent='المساحة على الموبايل مش كفاية.';return}
+  $('impMsg').textContent=`اترجع ${n2(r.nc)} جهة اتصال و${n2(r.nq)} تسعيرة${r.rm?` واتمسح ${n2(r.rm)} تسعيرة قديمة`:''}.`;toast('اترجعت النسخة');
+}
+async function applyData(d){
   const cs={},qs={};let nc=0,nq=0;
   for(const [id,c] of Object.entries(d.contacts))if(c&&typeof c==='object'&&!ov.has(id)){cs[id]=c;nc++}
   const have=new Map(items.map(x=>[x.id,x]));for(const [id,q] of Object.entries(d.quotes)){if(!q||typeof q!=='object')continue;const h=have.get(id);if(!h||((Number(q.updatedAt)||0)>=h.updatedAt&&(q.supplier!==h.supplier||q.note!==h.note||Number(q.price)!==h.price||q.name!==h.name))){qs[id]=q;nq++}}
   const rm=Array.isArray(d.removedQuotes)?d.removedQuotes.filter(id=>have.has(id)):[];
-  try{await ccol._bulk(cs);await col._bulk(qs);if(rm.length)await col._del(rm)}catch{$('impMsg').textContent='المساحة على الموبايل مش كفاية.';return}
-  $('impMsg').textContent=`اترجع ${n2(nc)} جهة اتصال و${n2(nq)} تسعيرة${rm.length?` واتمسح ${n2(rm.length)} تسعيرة قديمة`:''}.`;toast('اترجعت النسخة');
+  try{await ccol._bulk(cs);await col._bulk(qs);if(rm.length)await col._del(rm)}catch{return null}
+  return{nc,nq,rm:rm.length};
 }
+/* ---------- encrypted data on the site: unlocked once with the password ---------- */
+let showPw=false;
+const b64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+async function decryptData(enc,pw){
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b64(enc.salt),iterations:enc.iter},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(enc.iv)},key,b64(enc.ct));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+async function pull(pw,quiet){
+  let enc;try{const r=await fetch('data.enc',{cache:'no-store'});if(!r.ok)throw 0;enc=await r.json()}catch{if(!quiet)$('pwMsg').textContent='مقدرتش أجيب البيانات. اتأكد إنك على نت وجرب تاني.';return false}
+  if(quiet&&enc.savedAt===localStorage.getItem('daftar.dataAt'))return true;
+  let d;try{d=await decryptData(enc,pw)}catch{if(!quiet)$('pwMsg').textContent='كلمة السر غلط.';else{localStorage.removeItem('daftar.pw')}return false}
+  const r=await applyData(d);if(!r){if(!quiet)$('pwMsg').textContent='المساحة على الموبايل مش كفاية.';return false}
+  localStorage.setItem('daftar.pw',pw);localStorage.setItem('daftar.dataAt',enc.savedAt);
+  if(!quiet||r.nc||r.nq||r.rm)toast(`نزل ${n2(r.nc)} جهة و${n2(r.nq)} تسعيرة${r.rm?` واتمسح ${n2(r.rm)}`:''}`);
+  return true;
+}
+$('startNote').onsubmit=async e=>{e.preventDefault();const pw=$('pw').value.trim();if(!pw)return;$('pwGo').disabled=true;$('pwMsg').textContent='بنزّل البيانات…';
+  const ok=await pull(pw,false);$('pwGo').disabled=false;if(ok){$('pwMsg').textContent='';$('pw').value='';showPw=false;dataInfo()}};
+$('pullB').onclick=async()=>{const pw=localStorage.getItem('daftar.pw');if(pw){$('impMsg').textContent='بحدّث…';localStorage.removeItem('daftar.dataAt');const ok=await pull(pw,false);$('impMsg').textContent=ok?'البيانات متحدّثة.':$('pwMsg').textContent;if(ok)return}
+  showPw=true;dataInfo();location.hash='contacts';$('startNote').scrollIntoView({block:'center'});$('pw').focus()};
+if(localStorage.getItem('daftar.pw')&&navigator.onLine)pull(localStorage.getItem('daftar.pw'),true);
 $('expB').onclick=backup;
 $('impB').onclick=$('impB2').onclick=()=>$('fileB').click();
 $('fileB').onchange=async()=>{const f=$('fileB').files[0];$('fileB').value='';if(f)await restore(f)};
